@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Share Location</title>
+</head>
+<body>
+  <h2>Waiting for request...</h2>
+  <script>
+    const phone = prompt("Enter your phone number (e.g., +918074244332)");
+    const socket = new WebSocket("ws://localhost:3000");
+
+    socket.onopen = () => {
+      socket.send(JSON.stringify({ type: "register", phone }));
+    };
+
+    socket.onmessage = (event) => {
+      const data = JSON.parse(event.data);
+
+      if (data.type === "ask-permission") {
+        const allow = confirm(`${data.from} wants to track your location. Accept?`);
+        if (allow) {
+          socket.send(JSON.stringify({ type: "permission-granted", to: data.from }));
+
+          setInterval(() => {
+            navigator.geolocation.getCurrentPosition((pos) => {
+              socket.send(JSON.stringify({
+                type: "location-update",
+                to: data.from,
+                lat: pos.coords.latitude,
+                lon: pos.coords.longitude
+              }));
+            });
+          }, 5000);
+        }
+      }
+    };
+  </script>
+</body>
+</html>

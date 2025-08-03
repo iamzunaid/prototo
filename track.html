@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Track Location</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+  <style>#map { height: 90vh; width: 100%; }</style>
+</head>
+<body>
+  <h2>Enter friend's phone number to track:</h2>
+  <input type="text" id="targetPhone" placeholder="+918074244332">
+  <button onclick="requestTrack()">Request Location</button>
+  <div id="map"></div>
+
+  <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+  <script>
+    let map, marker;
+    const phone = prompt("Enter your phone number (your ID)");
+    const socket = new WebSocket("ws://localhost:3000");
+
+    socket.onopen = () => {
+      socket.send(JSON.stringify({ type: "register", phone }));
+    };
+
+    function requestTrack() {
+      const target = document.getElementById("targetPhone").value;
+      socket.send(JSON.stringify({ type: "request-location", targetPhone: target, from: phone }));
+    }
+
+    socket.onmessage = (event) => {
+      const data = JSON.parse(event.data);
+
+      if (data.type === "permission-granted") {
+        alert("Friend accepted! Waiting for location...");
+        map = L.map('map').setView([0, 0], 15);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+      }
+
+      if (data.type === "location-update") {
+        const lat = data.lat;
+        const lon = data.lon;
+
+        if (!marker) {
+          marker = L.marker([lat, lon]).addTo(map);
+        } else {
+          marker.setLatLng([lat, lon]);
+        }
+        map.setView([lat, lon]);
+      }
+    };
+  </script>
+</body>
+</html>
